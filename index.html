@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Royal Black Jack - เกมไพ่แบล็คแจ็ค</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Tone.js สำหรับสร้างเสียงประกอบในเกม -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: radial-gradient(circle at center, #14532d 0%, #052e16 70%, #02180b 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .casino-title {
+            font-family: 'Playfair Display', 'Kanit', serif;
+        }
+
+        /* พื้นผิวโต๊ะสักหลาด */
+        .felt-table {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0);
+            background-size: 20px 20px;
+            box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.7);
+        }
+
+        /* รูปทรงและการเคลื่อนไหวของไพ่ */
+        .playing-card {
+            width: 58px;
+            height: 84px;
+            border-radius: 8px;
+            background: #ffffff;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4), 0 0 1px rgba(0,0,0,0.5);
+            position: relative;
+            transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: dealCard 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            flex-shrink: 0;
+        }
+
+        @media (min-width: 640px) {
+            .playing-card {
+                width: 72px;
+                height: 104px;
+            }
+        }
+
+        .playing-card:hover {
+            transform: translateY(-4px);
+            z-index: 20;
+        }
+
+        @keyframes dealCard {
+            0% {
+                opacity: 0;
+                transform: translate(60px, -90px) rotate(18deg) scale(0.75);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(0, 0) rotate(0deg) scale(1);
+            }
+        }
+
+        /* ลายหลังไพ่ */
+        .card-back {
+            background: linear-gradient(135deg, #991b1b 25%, #7f1d1d 25%, #7f1d1d 50%, #991b1b 50%, #991b1b 75%, #7f1d1d 75%, #7f1d1d 100%);
+            background-size: 16px 16px;
+            border: 4px solid #ffffff;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 8px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        /* ชิปคาสิโน */
+        .poker-chip {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            border: 3px dashed rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            box-shadow: 0 5px 8px rgba(0, 0, 0, 0.5), inset 0 0 6px rgba(0, 0, 0, 0.4);
+            transition: all 0.15s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        @media (min-width: 640px) {
+            .poker-chip {
+                width: 60px;
+                height: 60px;
+            }
+        }
+
+        .poker-chip::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+
+        .poker-chip:hover:not(:disabled) {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.6), inset 0 0 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .poker-chip:active:not(:disabled) {
+            transform: translateY(1px) scale(0.95);
+        }
+
+        .poker-chip:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* ปุ่มกดสไตล์เกม */
+        .game-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4), 0 6px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .game-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .game-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* แอนิเมชันป้ายประกาศผล */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .result-banner {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* กรอบขาที่กำลังเล่นอยู่ */
+        .active-hand-glow {
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.45), inset 0 0 12px rgba(251, 191, 36, 0.2);
+            border-color: #fbbf24 !important;
+            background-color: rgba(251, 191, 36, 0.08);
+        }
+    </style>
+</head>
+<body class="felt-table text-white flex flex-col justify-between">
+
+    <!-- ส่วนหัว: ชื่อเกม ยอดเงินคงเหลือ และปุ่มกติกา/เสียง -->
+    <header class="w-full max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-emerald-700/50 bg-black/20 backdrop-blur-sm rounded-b-2xl">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">♠️</span>
+            <div>
+                <h1 class="casino-title text-lg sm:text-2xl font-bold text-amber-400 tracking-wide">ROYAL BLACK JACK <span class="text-xs sm:text-sm bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-400/40 ml-1">5 ขา</span></h1>
+                <p class="text-[11px] text-emerald-200/80">แบล็คแจ็คจ่าย 3:2 • เลือกเดิมพันได้สูงสุด 5 ขาพร้อมกัน</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- กล่องแสดงเงินคงเหลือ -->
+            <div class="bg-emerald-950/90 border border-amber-500/40 px-3.5 py-1 rounded-full flex items-center gap-2 shadow-inner">
+                <span class="text-amber-400 text-base">🪙</span>
+                <div>
+                    <div class="text-[9px] text-emerald-300 uppercase leading-none">เครดิตคงเหลือ</div>
+                    <div id="balance-display" class="text-sm sm:text-base font-bold text-amber-300 leading-tight">$1,000</div>
+                </div>
+            </div>
+
+            <!-- ปุ่มเปิด/ปิดเสียง -->
+            <button id="sound-toggle" onclick="toggleSound()" title="เปิด/ปิดเสียง" class="p-2 rounded-full bg-emerald-800/70 hover:bg-emerald-700 border border-emerald-600/50 text-sm transition">
+                🔊
+            </button>
+
+            <!-- ปุ่มกติกา -->
+            <button onclick="toggleRules(true)" class="px-3 py-1.5 rounded-full bg-emerald-800/70 hover:bg-emerald-700 border border-emerald-600/50 text-xs font-medium transition">
+                📜 กติกา
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่กระดานเล่นหลัก -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 flex flex-col justify-between relative">
+        
+        <!-- ฝั่งเจ้ามือ (Dealer) -->
+        <section class="flex flex-col items-center my-1">
+            <div class="flex items-center gap-2 mb-1.5">
+                <span class="text-xs uppercase tracking-wider text-emerald-200 font-semibold bg-black/30 px-3 py-0.5 rounded-full">
+                    เจ้ามือ (Dealer)
+                </span>
+                <span id="dealer-score" class="bg-amber-500 text-slate-950 font-bold text-xs px-2.5 py-0.5 rounded-full shadow hidden">
+                    0
+                </span>
+            </div>
+            <!-- พื้นที่วางไพ่เจ้ามือ -->
+            <div id="dealer-cards" class="min-h-[88px] sm:min-h-[108px] flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+                <!-- ไพ่เจ้ามือ -->
+            </div>
+        </section>
+
+        <!-- แถบแจ้งสถานะตรงกลาง -->
+        <section class="my-1.5 flex flex-col items-center justify-center min-h-[38px]">
+            <div id="status-banner" class="px-4 py-1 rounded-full bg-black/35 border border-emerald-500/30 text-xs sm:text-sm text-amber-300 font-medium text-center">
+                คลิกที่ช่องขา (ขาที่ 1 - 5) เพื่อเลือกขา และกดชิปเพื่อวางเดิมพัน
+            </div>
+        </section>
+
+        <!-- ฝั่งผู้เล่น 5 ขา (5 Hands Grid) -->
+        <section class="w-full my-1">
+            <div id="hands-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
+                <!-- กล่องของทั้ง 5 ขาจะถูกสร้างด้วย JavaScript -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- แถบควบคุมด้านล่าง (ชิปวางเดิมพัน & ปุ่มแอคชัน) -->
+    <footer class="w-full bg-black/45 border-t border-emerald-700/50 backdrop-blur-md py-3 px-3">
+        <div class="max-w-4xl mx-auto flex flex-col items-center gap-2.5">
+
+            <!-- โซนเลือกชิปเดิมพัน (แสดงตอนเริ่มตาใหม่) -->
+            <div id="betting-controls" class="w-full flex flex-col items-center gap-2.5">
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-emerald-200">
+                    <span>กำลังเลือกวางเดิมพัน: <strong id="selected-seat-label" class="text-amber-400">ขาที่ 1</strong></span>
+                    <span class="text-emerald-600">|</span>
+                    <span>เดิมพันรวม: <strong id="total-bet-display" class="text-amber-300">$0</strong></span>
+                </div>
+                
+                <!-- ชิป 4 ราคา + ปุ่มวางทุกขา -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
+                    <button onclick="addBet(10)" class="poker-chip bg-blue-600 text-white text-xs sm:text-sm" data-chip="10">$10</button>
+                    <button onclick="addBet(25)" class="poker-chip bg-emerald-600 text-white text-xs sm:text-sm" data-chip="25">$25</button>
+                    <button onclick="addBet(50)" class="poker-chip bg-red-600 text-white text-xs sm:text-sm" data-chip="50">$50</button>
+                    <button onclick="addBet(100)" class="poker-chip bg-slate-900 text-amber-400 border-amber-400 text-xs sm:text-sm" data-chip="100">$100</button>
+                    <button onclick="betAllSeats(10)" id="btn-bet-all" class="game-btn px-3 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/40 text-xs font-semibold text-amber-300">
+                        ✨ วาง $10 ทุกขา
+                    </button>
+                </div>
+
+                <!-- ปุ่มล้างเดิมพัน และ ปุ่มเริ่มแจกไพ่ -->
+                <div class="flex items-center gap-3 mt-0.5">
+                    <button id="btn-clear-bet" onclick="clearAllBets()" class="game-btn px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold">
+                        ล้างเดิมพันทั้งหมด
+                    </button>
+                    <button id="btn-deal" onclick="startRound()" disabled class="game-btn px-7 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 text-sm sm:text-base font-bold">
+                        🃏 แจกไพ่ (Deal)
+                    </button>
+                </div>
+            </div>
+
+            <!-- โซนปุ่มเล่นระหว่างตา (Hit / Stand / Double) -->
+            <div id="action-controls" class="hidden w-full flex flex-col items-center gap-2">
+                <div class="text-xs sm:text-sm text-amber-300 font-semibold">
+                    กำลังเล่น: <span id="active-turn-label" class="underline">ขาที่ 1</span>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
+                    <button id="btn-hit" onclick="playerHit()" class="game-btn px-5 py-2.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-bold text-sm sm:text-base min-w-[105px]">
+                        ➕ จั่วไพ่ (Hit)
+                    </button>
+                    <button id="btn-stand" onclick="playerStand()" class="game-btn px-5 py-2.5 rounded-xl bg-gradient-to-b from-rose-500 to-rose-600 text-white font-bold text-sm sm:text-base min-w-[105px]">
+                        ✋ หยุด (Stand)
+                    </button>
+                    <button id="btn-double" onclick="playerDouble()" class="game-btn px-4 py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-bold text-sm sm:text-base min-w-[115px]">
+                        ⚡ เบิ้ล (Double)
+                    </button>
+                </div>
+            </div>
+
+            <!-- โซนปุ่มเล่นตาถัดไป / เติมเงิน -->
+            <div id="next-round-controls" class="hidden w-full flex items-center justify-center gap-3 py-1">
+                <button id="btn-next-round" onclick="resetForNewBet()" class="game-btn px-7 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-sm sm:text-base">
+                    🔄 ตาถัดไป (New Round)
+                </button>
+                <button id="btn-refill" onclick="refillBalance()" class="hidden game-btn px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-white font-bold text-sm sm:text-base">
+                    💰 เติมเครดิตฟรี $1,000
+                </button>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- หน้าต่าง Modal แสดงกติกาการเล่น -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl text-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <h2 class="text-xl font-bold text-amber-400">📜 กติกา Black Jack (โหมด 5 ขา)</h2>
+                <button onclick="toggleRules(false)" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <ul class="space-y-2 text-sm leading-relaxed">
+                <li>🖐️ <strong>การเล่นแบบ 5 ขา:</strong> คุณสามารถเลือกวางเดิมพันกี่ขาก็ได้ (1 ถึง 5 ขา) โดยคลิกเลือกขาที่ต้องการแล้วกดชิปเดิมพัน</li>
+                <li>🎯 <strong>เป้าหมาย:</strong> ทำแต้มแต่ละขาให้ใกล้เคียง <strong>21 แต้ม</strong> มากที่สุดโดยห้ามเกิน 21 และต้องชนะเจ้ามือ</li>
+                <li>🃏 <strong>การนับแต้ม:</strong> 2-10 นับตามหน้าไพ่, J/Q/K = 10 แต้ม, A (Ace) = 1 หรือ 11 แต้มอัตโนมัติ</li>
+                <li>👑 <strong>Black Jack:</strong> ได้ 21 แต้มจากไพ่ 2 ใบแรก จ่ายรางวัล <strong>1.5 เท่า (3:2)</strong></li>
+                <li>⚡ <strong>เบิ้ล (Double):</strong> เพิ่มเดิมพันขานั้นเป็น 2 เท่า จั่วไพ่เพิ่ม 1 ใบแล้วหยุดทันที</li>
+                <li>🎩 <strong>กติกาเจ้ามือ:</strong> เจ้ามือจะเปิดไพ่และจั่วจนกว่าจะได้ 17 แต้มขึ้นไป เพื่อตัดสินแพ้-ชนะกับทุกขาที่ลงเล่น</li>
+            </ul>
+            <button onclick="toggleRules(false)" class="mt-5 w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition">
+                เข้าใจแล้ว เริ่มเล่นเลย!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. ระบบเสียงประกอบ (Tone.js Synthesizer)
+        // ==========================================
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'chip') {
+                    synth.triggerAttackRelease("C6", "32n", now);
+                } else if (type === 'card') {
+                    synth.triggerAttackRelease("G4", "32n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now);
+                } else if (type === 'blackjack') {
+                    synth.triggerAttackRelease(["E5", "G#5", "B5", "E6"], "8n", now);
+                } else if (type === 'lose') {
+                    synth.triggerAttackRelease(["A3", "Eb3"], "8n", now);
+                } else if (type === 'push') {
+                    synth.triggerAttackRelease(["D4", "A4"], "16n", now);
+                }
+            } catch (e) {
+                // ข้ามหากเบราว์เซอร์บล็อกเสียงอัตโนมัติ
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // ==========================================
+        // 2. ตัวแปรสถานะของเกม (5 ขา / 5 Seats)
+        // ==========================================
+        const NUM_SEATS = 5;
+        const SUITS = [
+            { symbol: '♠', color: 'text-slate-900', name: 'spades' },
+            { symbol: '♥', color: 'text-red-600', name: 'hearts' },
+            { symbol: '♦', color: 'text-red-600', name: 'diamonds' },
+            { symbol: '♣', color: 'text-slate-900', name: 'clubs' }
+        ];
+        const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        let deck = [];
+        let dealerHand = [];
+        let seats = []; // เก็บข้อมูลทั้ง 5 ขา
+        let selectedSeatIndex = 0; // ขาที่ผู้เล่นกำลังคลิกเลือกวางเดิมพัน (0-4)
+        let activeSeatIndex = -1; // ขาที่กำลังเล่นอยู่ระหว่างรอบ (-1 = ไม่มี)
+        let balance = 1000;
+        let gameState = 'BETTING'; // BETTING, DEALING, PLAYING, DEALER_TURN, GAME_OVER
+
+        function initSeats() {
+            seats = Array.from({ length: NUM_SEATS }, (_, i) => ({
+                id: i,
+                bet: 0,
+                hand: [],
+                status: 'IDLE', // IDLE, PLAYING, BUST, BLACKJACK, STOOD, WIN, LOSE, PUSH
+                resultText: '',
+                resultClass: ''
+            }));
+        }
+
+        // ==========================================
+        // 3. ฟังก์ชันจัดการสำรับไพ่และคำนวณแต้ม
+        // ==========================================
+        function createDeck() {
+            const newDeck = [];
+            // ใช้ไพ่ 6 สำรับรวมกันเพื่อรองรับการเล่น 5 ขา
+            for (let d = 0; d < 6; d++) {
+                for (let suit of SUITS) {
+                    for (let value of VALUES) {
+                        newDeck.push({ suit, value });
+                    }
+                }
+            }
+            return shuffleDeck(newDeck);
+        }
+
+        function shuffleDeck(cards) {
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            return cards;
+        }
+
+        function drawCard() {
+            if (deck.length < 40) {
+                deck = createDeck();
+            }
+            return deck.pop();
+        }
+
+        function calculateScore(hand) {
+            let score = 0;
+            let aces = 0;
+
+            for (let card of hand) {
+                if (card.value === 'A') {
+                    aces += 1;
+                    score += 11;
+                } else if (['K', 'Q', 'J'].includes(card.value)) {
+                    score += 10;
+                } else {
+                    score += parseInt(card.value, 10);
+                }
+            }
+
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces -= 1;
+            }
+
+            return score;
+        }
+
+        // ==========================================
+        // 4. ระบบการวางเดิมพันทั้ง 5 ขา
+        // ==========================================
+        function selectSeat(index) {
+            if (gameState !== 'BETTING') return;
+            selectedSeatIndex = index;
+            playSound('chip');
+            updateUI();
+        }
+
+        function addBet(amount) {
+            if (gameState !== 'BETTING') return;
+            if (balance >= amount) {
+                playSound('chip');
+                balance -= amount;
+                seats[selectedSeatIndex].bet += amount;
+                updateUI();
+            }
+        }
+
+        function betAllSeats(amount) {
+            if (gameState !== 'BETTING') return;
+            const totalNeeded = amount * NUM_SEATS;
+            if (balance >= totalNeeded) {
+                playSound('chip');
+                seats.forEach(seat => {
+                    balance -= amount;
+                    seat.bet += amount;
+                });
+                updateUI();
+            }
+        }
+
+        function clearSingleSeatBet(event, index) {
+            event.stopPropagation();
+            if (gameState !== 'BETTING') return;
+            if (seats[index].bet > 0) {
+                playSound('chip');
+                balance += seats[index].bet;
+                seats[index].bet = 0;
+                selectedSeatIndex = index;
+                updateUI();
+            }
+        }
+
+        function clearAllBets() {
+            if (gameState !== 'BETTING') return;
+            let refunded = false;
+            seats.forEach(seat => {
+                if (seat.bet > 0) {
+                    balance += seat.bet;
+                    seat.bet = 0;
+                    refunded = true;
+                }
+            });
+            if (refunded) {
+                playSound('chip');
+                updateUI();
+            }
+        }
+
+        function getTotalBet() {
+            return seats.reduce((sum, seat) => sum + seat.bet, 0);
+        }
+
+        function refillBalance() {
+            playSound('win');
+            balance = 1000;
+            resetForNewBet();
+        }
+
+        // ==========================================
+        // 5. ลำดับการเล่นในแต่ละรอบ (Multi-Hand Flow)
+        // ==========================================
+        async function startRound() {
+            if (getTotalBet() <= 0 || gameState !== 'BETTING') return;
+
+            gameState = 'DEALING';
+            dealerHand = [];
+            activeSeatIndex = -1;
+
+            // เตรียมสถานะของแต่ละขา
+            seats.forEach(seat => {
+                seat.hand = [];
+                seat.resultText = '';
+                seat.resultClass = '';
+                seat.status = seat.bet > 0 ? 'PLAYING' : 'IDLE';
+            });
+
+            document.getElementById('betting-controls').classList.add('hidden');
+            document.getElementById('action-controls').classList.remove('hidden');
+            setActionButtonsDisabled(true);
+            setStatusBanner('กำลังแจกไพ่ให้ทุกขา...');
+            renderAll();
+
+            // แจกไพ่รอบที่ 1 ให้ทุกขาที่ลงเดิมพัน และเจ้ามือ
+            for (let i = 0; i < NUM_SEATS; i++) {
+                if (seats[i].bet > 0) {
+                    playSound('card');
+                    seats[i].hand.push(drawCard());
+                    renderAll(true);
+                    await sleep(160);
+                }
+            }
+            playSound('card');
+            dealerHand.push(drawCard());
+            renderAll(true);
+            await sleep(180);
+
+            // แจกไพ่รอบที่ 2 ให้ทุกขาที่ลงเดิมพัน และเจ้ามือ (ใบที่ 2 คว่ำ)
+            for (let i = 0; i < NUM_SEATS; i++) {
+                if (seats[i].bet > 0) {
+                    playSound('card');
+                    seats[i].hand.push(drawCard());
+                    renderAll(true);
+                    await sleep(160);
+                }
+            }
+            playSound('card');
+            dealerHand.push(drawCard());
+            renderAll(true);
+            await sleep(220);
+
+            // ตรวจสอบ Black Jack จากไพ่ 2 ใบแรกของแต่ละขา
+            const dealerScore = calculateScore(dealerHand);
+            if (dealerScore === 21) {
+                // เจ้ามือได้ Black Jack เปิดไพ่ตัดสินทันที
+                revealDealerCard();
+                evaluateAllHands();
+                return;
+            }
+
+            seats.forEach(seat => {
+                if (seat.status === 'PLAYING' && calculateScore(seat.hand) === 21) {
+                    seat.status = 'BLACKJACK';
+                    seat.resultText = '👑 BLACK JACK!';
+                    seat.resultClass = 'bg-amber-400 text-slate-950';
+                    playSound('blackjack');
+                }
+            });
+
+            renderAll(true);
+            gameState = 'PLAYING';
+            advanceToNextPlayableSeat(0);
+        }
+
+        // ค้นหาขาถัดไปที่ยังเล่นอยู่
+        function advanceToNextPlayableSeat(startIndex) {
+            let nextIndex = -1;
+            for (let i = startIndex; i < NUM_SEATS; i++) {
+                if (seats[i].status === 'PLAYING') {
+                    nextIndex = i;
+                    break;
+                }
+            }
+
+            if (nextIndex !== -1) {
+                activeSeatIndex = nextIndex;
+                const currentSeat = seats[activeSeatIndex];
+                document.getElementById('active-turn-label').textContent = `ขาที่ ${activeSeatIndex + 1} (เดิมพัน $${currentSeat.bet})`;
+                setStatusBanner(`ตาของ ขาที่ ${activeSeatIndex + 1} — เลือก จั่วไพ่, หยุด หรือ เบิ้ล`);
+                
+                setActionButtonsDisabled(false);
+                document.getElementById('btn-double').disabled = (balance < currentSeat.bet || currentSeat.hand.length !== 2);
+                renderAll(true);
+            } else {
+                // เล่นครบทุกขาแล้ว -> ตาของเจ้ามือ
+                activeSeatIndex = -1;
+                renderAll(true);
+                runDealerTurn();
+            }
+        }
+
+        async function playerHit() {
+            if (gameState !== 'PLAYING' || activeSeatIndex === -1) return;
+            setActionButtonsDisabled(true);
+
+            const seat = seats[activeSeatIndex];
+            playSound('card');
+            seat.hand.push(drawCard());
+            renderAll(true);
+            await sleep(220);
+
+            const score = calculateScore(seat.hand);
+            if (score > 21) {
+                seat.status = 'BUST';
+                seat.resultText = '💥 เกิน 21 (BUST)';
+                seat.resultClass = 'bg-rose-600 text-white';
+                playSound('lose');
+                renderAll(true);
+                await sleep(350);
+                advanceToNextPlayableSeat(activeSeatIndex + 1);
+            } else if (score === 21) {
+                seat.status = 'STOOD';
+                renderAll(true);
+                await sleep(250);
+                advanceToNextPlayableSeat(activeSeatIndex + 1);
+            } else {
+                setActionButtonsDisabled(false);
+                document.getElementById('btn-double').disabled = true; // จั่วใบที่ 3 แล้วเบิ้ลไม่ได้
+            }
+        }
+
+        async function playerDouble() {
+            if (gameState !== 'PLAYING' || activeSeatIndex === -1) return;
+            const seat = seats[activeSeatIndex];
+            if (balance < seat.bet || seat.hand.length !== 2) return;
+
+            setActionButtonsDisabled(true);
+            playSound('chip');
+            balance -= seat.bet;
+            seat.bet *= 2;
+            updateBalanceDisplay();
+
+            playSound('card');
+            seat.hand.push(drawCard());
+            renderAll(true);
+            await sleep(280);
+
+            const score = calculateScore(seat.hand);
+            if (score > 21) {
+                seat.status = 'BUST';
+                seat.resultText = '💥 เกิน 21 (BUST)';
+                seat.resultClass = 'bg-rose-600 text-white';
+                playSound('lose');
+            } else {
+                seat.status = 'STOOD';
+            }
+
+            renderAll(true);
+            await sleep(300);
+            advanceToNextPlayableSeat(activeSeatIndex + 1);
+        }
+
+        function playerStand() {
+            if (gameState !== 'PLAYING' || activeSeatIndex === -1) return;
+            setActionButtonsDisabled(true);
+            seats[activeSeatIndex].status = 'STOOD';
+            advanceToNextPlayableSeat(activeSeatIndex + 1);
+        }
+
+        async function runDealerTurn() {
+            gameState = 'DEALER_TURN';
+            setActionButtonsDisabled(true);
+            setStatusBanner('ตาของเจ้ามือ กำลังเปิดไพ่...');
+
+            revealDealerCard();
+            await sleep(450);
+
+            // เจ้ามือจั่วไพ่เฉพาะเมื่อมีอย่างน้อย 1 ขาที่ยังไม่ BUST และไม่ใช่ BlackJack ทั้งหมด
+            const hasRemainingPlayer = seats.some(s => s.status === 'STOOD');
+            if (hasRemainingPlayer) {
+                while (calculateScore(dealerHand) < 17) {
+                    playSound('card');
+                    dealerHand.push(drawCard());
+                    renderAll(false);
+                    await sleep(380);
+                }
+            }
+
+            evaluateAllHands();
+        }
+
+        function revealDealerCard() {
+            playSound('card');
+            renderAll(false);
+        }
+
+        function evaluateAllHands() {
+            gameState = 'GAME_OVER';
+            const dealerScore = calculateScore(dealerHand);
+            const dealerHasBJ = (dealerScore === 21 && dealerHand.length === 2);
+
+            let totalPayout = 0;
+            let winCount = 0;
+
+            seats.forEach(seat => {
+                if (seat.bet === 0) return;
+
+                const playerScore = calculateScore(seat.hand);
+
+                if (seat.status === 'BUST') {
+                    seat.resultText = `💥 แพ้ (เกิน 21)`;
+                    seat.resultClass = 'bg-rose-600 text-white';
+                } else if (seat.status === 'BLACKJACK') {
+                    if (dealerHasBJ) {
+                        seat.resultText = `🤝 เสมอ (Both BJ)`;
+                        seat.resultClass = 'bg-sky-500 text-white';
+                        totalPayout += seat.bet;
+                    } else {
+                        const winAmt = Math.floor(seat.bet * 2.5);
+                        seat.resultText = `👑 ชนะ BJ (+$${winAmt})`;
+                        seat.resultClass = 'bg-amber-400 text-slate-950';
+                        totalPayout += winAmt;
+                        winCount++;
+                    }
+                } else if (dealerHasBJ) {
+                    seat.resultText = `😔 แพ้ (เจ้ามือ BJ)`;
+                    seat.resultClass = 'bg-rose-600 text-white';
+                } else if (dealerScore > 21) {
+                    const winAmt = seat.bet * 2;
+                    seat.resultText = `🎉 ชนะ (+$${winAmt})`;
+                    seat.resultClass = 'bg-emerald-400 text-slate-950';
+                    totalPayout += winAmt;
+                    winCount++;
+                } else if (playerScore > dealerScore) {
+                    const winAmt = seat.bet * 2;
+                    seat.resultText = `🏆 ชนะ (+$${winAmt})`;
+                    seat.resultClass = 'bg-emerald-400 text-slate-950';
+                    totalPayout += winAmt;
+                    winCount++;
+                } else if (playerScore < dealerScore) {
+                    seat.resultText = `😔 แพ้ (${playerScore} vs ${dealerScore})`;
+                    seat.resultClass = 'bg-rose-600 text-white';
+                } else {
+                    seat.resultText = `🤝 เสมอ (คืน $${seat.bet})`;
+                    seat.resultClass = 'bg-sky-500 text-white';
+                    totalPayout += seat.bet;
+                }
+            });
+
+            balance += totalPayout;
+            if (winCount > 0) {
+                playSound('win');
+                setStatusBanner(`จบรอบ! ชนะ ${winCount} ขา รับเงินคืนรวม $${totalPayout.toLocaleString()}`);
+            } else if (totalPayout > 0) {
+                playSound('push');
+                setStatusBanner(`จบรอบ! เสมอ ได้รับเงินคืน $${totalPayout.toLocaleString()}`);
+            } else {
+                playSound('lose');
+                setStatusBanner(`จบรอบ! เจ้ามือชนะในรอบนี้ ลองใหม่อีกครั้ง`);
+            }
+
+            renderAll(false);
+            updateBalanceDisplay();
+
+            // สลับปุ่มควบคุมเป็นปุ่มตาถัดไป
+            document.getElementById('action-controls').classList.add('hidden');
+            document.getElementById('next-round-controls').classList.remove('hidden');
+
+            if (balance <= 0) {
+                document.getElementById('btn-next-round').classList.add('hidden');
+                document.getElementById('btn-refill').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-next-round').classList.remove('hidden');
+                document.getElementById('btn-refill').classList.add('hidden');
+            }
+        }
+
+        function resetForNewBet() {
+            gameState = 'BETTING';
+            dealerHand = [];
+            activeSeatIndex = -1;
+            initSeats();
+
+            document.getElementById('dealer-score').classList.add('hidden');
+            document.getElementById('next-round-controls').classList.add('hidden');
+            document.getElementById('betting-controls').classList.remove('hidden');
+            setStatusBanner('คลิกที่ช่องขา (ขาที่ 1 - 5) เพื่อเลือกขา และกดชิปเพื่อวางเดิมพัน');
+            updateUI();
+        }
+
+        // ==========================================
+        // 6. การแสดงผล UI และสร้างกราฟิกไพ่ทั้ง 5 ขา
+        // ==========================================
+        function createCardElement(card, isHidden = false) {
+            const div = document.createElement('div');
+            if (isHidden) {
+                div.className = 'playing-card card-back flex items-center justify-center';
+                div.innerHTML = `<span class="text-white/30 text-lg">♠</span>`;
+                return div;
+            }
+
+            div.className = `playing-card flex flex-col justify-between p-1.5 sm:p-2 ${card.suit.color}`;
+            div.innerHTML = `
+                <div class="flex flex-col items-start leading-none">
+                    <span class="text-xs sm:text-sm font-bold">${card.value}</span>
+                    <span class="text-[11px] sm:text-xs">${card.suit.symbol}</span>
+                </div>
+                <div class="text-xl sm:text-2xl self-center my-auto select-none">
+                    ${card.suit.symbol}
+                </div>
+                <div class="flex flex-col items-end leading-none rotate-180">
+                    <span class="text-xs sm:text-sm font-bold">${card.value}</span>
+                    <span class="text-[11px] sm:text-xs">${card.suit.symbol}</span>
+                </div>
+            `;
+            return div;
+        }
+
+        function renderAll(hideDealerHoleCard = true) {
+            // 1. วาดไพ่เจ้ามือ
+            const dealerContainer = document.getElementById('dealer-cards');
+            const dealerScoreEl = document.getElementById('dealer-score');
+            dealerContainer.innerHTML = '';
+            dealerHand.forEach((card, index) => {
+                const isHidden = (index === 1 && hideDealerHoleCard);
+                dealerContainer.appendChild(createCardElement(card, isHidden));
+            });
+
+            if (dealerHand.length > 0) {
+                dealerScoreEl.textContent = hideDealerHoleCard
+                    ? calculateScore([dealerHand[0]])
+                    : calculateScore(dealerHand);
+                dealerScoreEl.classList.remove('hidden');
+            } else {
+                dealerScoreEl.classList.add('hidden');
+            }
+
+            // 2. วาดกล่องทั้ง 5 ขา
+            const handsContainer = document.getElementById('hands-container');
+            handsContainer.innerHTML = '';
+
+            seats.forEach((seat, index) => {
+                const isSelectedForBet = (gameState === 'BETTING' && selectedSeatIndex === index);
+                const isActiveTurn = (gameState === 'PLAYING' && activeSeatIndex === index);
+                const hasBet = seat.bet > 0;
+
+                const box = document.createElement('div');
+                box.onclick = () => selectSeat(index);
+
+                let borderStyle = 'border-emerald-700/50 bg-black/25';
+                if (isSelectedForBet) {
+                    borderStyle = 'border-amber-400 bg-amber-500/10 ring-2 ring-amber-400/50';
+                } else if (isActiveTurn) {
+                    borderStyle = 'active-hand-glow border-amber-400';
+                } else if (hasBet) {
+                    borderStyle = 'border-emerald-500/60 bg-emerald-950/40';
+                }
+
+                box.className = `rounded-2xl border-2 p-2 sm:p-2.5 flex flex-col justify-between min-h-[155px] sm:min-h-[180px] transition-all relative ${gameState === 'BETTING' ? 'cursor-pointer hover:border-amber-300/70' : ''} ${borderStyle}`;
+
+                // ส่วนหัวของแต่ละขา (ชื่อขา + ปุ่มลบเดิมพันตอนเลือก)
+                const headerHtml = `
+                    <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-bold ${isSelectedForBet || isActiveTurn ? 'text-amber-300' : 'text-emerald-200'}">
+                            ขาที่ ${index + 1}
+                        </span>
+                        ${seat.hand.length > 0
+                            ? `<span class="bg-emerald-400 text-slate-950 font-bold px-2 py-0.5 rounded-full text-[11px]">${calculateScore(seat.hand)} แต้ม</span>`
+                            : (gameState === 'BETTING' && hasBet
+                                ? `<button onclick="clearSingleSeatBet(event, ${index})" class="text-[10px] bg-rose-500/80 hover:bg-rose-500 text-white px-1.5 py-0.5 rounded">ล้าง</button>`
+                                : '')
+                        }
+                    </div>
+                `;
+
+                // พื้นที่วางไพ่ของขานั้น (ซ้อนเหลื่อมกันเล็กน้อยเพื่อให้ประหยัดพื้นที่)
+                const cardsWrapper = document.createElement('div');
+                cardsWrapper.className = 'flex-1 flex items-center justify-center my-1 min-h-[86px] sm:min-h-[106px]';
+
+                if (seat.hand.length > 0) {
+                    const overlapContainer = document.createElement('div');
+                    overlapContainer.className = 'flex items-center justify-center';
+                    seat.hand.forEach((card, cIdx) => {
+                        const cardEl = createCardElement(card, false);
+                        if (cIdx > 0) {
+                            cardEl.style.marginLeft = '-26px';
+                        }
+                        overlapContainer.appendChild(cardEl);
+                    });
+                    cardsWrapper.appendChild(overlapContainer);
+                } else {
+                    cardsWrapper.innerHTML = `
+                        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-dashed ${hasBet ? 'border-amber-400 bg-amber-500/15' : 'border-emerald-600/50'} flex flex-col items-center justify-center">
+                            <span class="text-[9px] text-emerald-300/80">เดิมพัน</span>
+                            <span class="text-xs sm:text-sm font-bold ${hasBet ? 'text-amber-300' : 'text-emerald-500/70'}">$${seat.bet}</span>
+                        </div>
+                    `;
+                }
+
+                // ส่วนล่าง: แสดงยอดเดิมพันหรือป้ายผลลัพธ์
+                let footerHtml = '';
+                if (seat.resultText) {
+                    footerHtml = `
+                        <div class="mt-1 py-1 px-1.5 rounded-lg text-center text-[11px] font-bold shadow result-banner ${seat.resultClass}">
+                            ${seat.resultText}
+                        </div>
+                    `;
+                } else if (seat.hand.length > 0) {
+                    footerHtml = `
+                        <div class="mt-1 text-center text-[11px] font-semibold text-amber-300 bg-black/30 rounded-lg py-0.5">
+                            เดิมพัน: $${seat.bet}
+                        </div>
+                    `;
+                } else {
+                    footerHtml = `
+                        <div class="mt-1 text-center text-[10px] text-emerald-300/60">
+                            ${isSelectedForBet ? '▲ กำลังเลือกขานี้' : 'คลิกเพื่อเลือกขา'}
+                        </div>
+                    `;
+                }
+
+                box.innerHTML = headerHtml;
+                box.appendChild(cardsWrapper);
+                box.insertAdjacentHTML('beforeend', footerHtml);
+                handsContainer.appendChild(box);
+            });
+        }
+
+        function updateBalanceDisplay() {
+            document.getElementById('balance-display').textContent = `$${balance.toLocaleString()}`;
+        }
+
+        function updateUI() {
+            updateBalanceDisplay();
+            const totalBet = getTotalBet();
+            document.getElementById('selected-seat-label').textContent = `ขาที่ ${selectedSeatIndex + 1}`;
+            document.getElementById('total-bet-display').textContent = `$${totalBet.toLocaleString()}`;
+
+            document.getElementById('btn-deal').disabled = (totalBet <= 0);
+            document.getElementById('btn-clear-bet').disabled = (totalBet <= 0);
+            document.getElementById('btn-bet-all').disabled = (balance < 10 * NUM_SEATS);
+
+            document.querySelectorAll('.poker-chip').forEach(chip => {
+                const val = parseInt(chip.getAttribute('data-chip'), 10);
+                chip.disabled = (balance < val);
+            });
+
+            renderAll(true);
+        }
+
+        function setActionButtonsDisabled(disabled) {
+            document.getElementById('btn-hit').disabled = disabled;
+            document.getElementById('btn-stand').disabled = disabled;
+            document.getElementById('btn-double').disabled = disabled;
+        }
+
+        function setStatusBanner(text) {
+            document.getElementById('status-banner').textContent = text;
+        }
+
+        function toggleRules(show) {
+            const modal = document.getElementById('rules-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // เริ่มต้นเกมเมื่อโหลดหน้าเว็บ
+        window.onload = () => {
+            deck = createDeck();
+            initSeats();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
